@@ -1,47 +1,49 @@
-export type EffectDefinition = {
-	Duration: number?,
-	Interval: number?,
+export type Definition = {
 	Replicate: {
-		Apply: boolean?,
 		Tick: boolean?,
+		Apply: boolean?,
 		Remove: boolean?,
 		Update: boolean?,
 	}?,
+
+	Duration: number?,
+	Interval: number?,
 	Throttle: number?,
 	MaxStacks: number?,
 	StackBehavior: StackBehavior?,
 
-	OnTick: ((context: EffectContext) -> ())?,
-	OnApply: ((context: EffectContext) -> ())?,
-	OnRemove: ((context: EffectContext) -> ())?,
-	OnUpdate: ((context: EffectContext) -> ())?,
+	OnTick: ((context: Context) -> ())?,
+	OnApply: ((context: Context) -> ())?,
+	OnRemove: ((context: Context) -> ())?,
+	OnUpdate: ((context: Context) -> ())?,
 }
 
-export type EffectInstance = {
-	Definition: EffectDefinition,
+export type Execution = {
 	Name: string,
 	Stacks: number,
+	Actor: Humanoid,
 	StartTime: number,
 	ExpireTime: number,
 	NextTickTime: number,
-	NextAvailableApplyTime: number,
+	Definition: Definition,
+	NextOkApplyTime: number,
 }
 
-export type EffectContext = {
-	Target: Humanoid,
+export type Context = {
 	Stacks: number,
-	EffectName: string,
+	Actor: Humanoid,
 	StartTime: number,
+	EffectName: string,
 	ExpireTime: number,
 }
 
 export type Statusify = {
-	GetActive: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string }) -> EffectInstance?,
-	GetRegistered: (self: Statusify, effectName: string) -> EffectDefinition?,
+	GetActive: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string }) -> Execution?,
+	GetRegistered: (self: Statusify, effectName: string) -> Definition?,
 	GetActiveCount: (self: Statusify, humanoid: Humanoid) -> number,
 	Apply: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string }) -> (),
 	Unregister: (self: Statusify, args: { EffectName: string, Terminate: boolean }) -> (),
-	Register: (self: Statusify, args: { EffectName: string, Definition: EffectDefinition }) -> (),
+	Register: (self: Statusify, args: { EffectName: string, Definition: Definition }) -> (),
 	Destroy: (self: Statusify) -> nil,
 	Remove: (
 		self: Statusify,
@@ -54,30 +56,36 @@ export type Statusify = {
 	_CancelThread: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string?, Action: "all" | "effect" }) -> (),
 	_CreateRuntime: (self: Statusify) -> (),
 	_DestroyRuntime: (self: Statusify) -> (),
-	_MutateStack: (self: Statusify, args: { Effect: EffectInstance, Humanoid: Humanoid, ApplyValue: number }) -> (),
-	_RunCallback: (self: Statusify, args: { Effect: EffectInstance, Message: EventMessage, Humanoid: Humanoid }) -> (),
-	_AddEffect: (self: Statusify, args: { Humanoid: Humanoid, Effect: EffectInstance }) -> (),
+	_MutateStack: (self: Statusify, args: { Effect: Execution, Humanoid: Humanoid, ApplyValue: number }) -> (),
+	_RunCallback: (self: Statusify, args: { Effect: Execution, Message: EventMessage, Humanoid: Humanoid }) -> (),
+	_AddEffect: (self: Statusify, args: { Humanoid: Humanoid, Effect: Execution }) -> (),
 	_RemoveEffect: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string?, Action: "all" | "effect" }) -> (),
 	_Replicate: (
 		self: Statusify,
-		args: { Definition: EffectDefinition, Message: EventMessage, Humanoid: Humanoid, EffectName: string }
+		args: { Definition: Definition, Message: EventMessage, Humanoid: Humanoid, EffectName: string }
 	) -> (),
 	_GetActiveEffects: (
 		self: Statusify,
 		args: { Humanoid: Humanoid, EffectName: string? }
-	) -> ({ [string]: EffectInstance? }?, EffectInstance?),
+	) -> ({ [string]: Execution? }?, Execution?),
 	_GetActiveThreads: (
 		self: Statusify,
 		args: { Humanoid: Humanoid, EffectName: string?, Thread: thread? }
 	) -> ({ [string]: { [thread]: boolean? }? }?, { [thread]: boolean? }?, boolean?),
 
-	_watcherConnections: { [Humanoid]: RBXScriptConnection? },
-	_runtimeConnection: RBXScriptConnection?,
-	_maxEffectsPerHumanoid: number,
-	_replicationEvent: RemoteEvent?,
-	_registeredEffects: { [string]: EffectDefinition? },
-	_activeEffects: { [Humanoid]: { [string]: EffectInstance? }? },
-	_activeThreads: { [Humanoid]: { [string]: { [thread]: boolean? }? }? },
+	_connections: {
+		_watcher: { [Humanoid]: RBXScriptConnection? },
+		_runtime: RBXScriptConnection?,
+	},
+	_active: {
+		_registry: { [string]: Definition? },
+		_executions: { [Humanoid]: { [string]: Execution? }? },
+		_threads: { [Humanoid]: { [string]: { [thread]: boolean? }? }? },
+	},
+	_config: {
+		_effectCap: number,
+		_replicator: RemoteEvent?,
+	},
 }
 
 export type EventMessage = "apply" | "tick" | "remove" | "update"
