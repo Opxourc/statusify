@@ -4,35 +4,28 @@ const Types = require("./Types")
 local Watcher = {}
 
 --[[
-	Creates a new watcher connection that observe ".Destroying" events on humanoids to clean them up.
-
-	Only one watcher connection should exist per humanoid.
-	@param humanoid The humanoid that will be observed.
+	Creates a new watcher connection that observes `.Destroying` events on instances to self clean up.
+	@param `instance` Instance that will be observed.
 ]]
-function Watcher.Create(self: Types.Statusify, humanoid: Humanoid)
-	self:_DestroyWatcher(humanoid)
-	self._watcherConnections[humanoid] = humanoid.Destroying:Connect(function()
-		self:_DestroyWatcher(humanoid)
-		self:_CancelThread({
-			Humanoid = humanoid,
-			Action = "all",
-		})
-		self:_RemoveEffect({
-			Action = "all",
-			Humanoid = humanoid,
-		})
+function Watcher.Create(self: Types.StatusifyInternal, instance: Instance)
+	self._watcher._Cancel(self, instance)
+
+	self._connections._watcher[instance] = instance.Destroying:Connect(function()
+		self._watcher._Cancel(self, instance)
+		self._threads._Cancel(self, instance, "all")
+		self._execution._Cancel(self, instance, "all")
 	end)
 end
 
 --[[
-	Destroy and disconnect a watcher connection for a humanoid.
-	@param humanoid The humanoid that will have it's connection removed.
+	Destroy and disconnect a watcher connection for a instance.
+	@param `instance` Instance to remove connection from.
 ]]
-function Watcher.Destroy(self: Types.Statusify, humanoid: Humanoid)
-	local connection = self._watcherConnections[humanoid]
+function Watcher.Cancel(self: Types.StatusifyInternal, instance: Instance)
+	local connection = self._connections._watcher[instance]
 	if connection then
 		connection:Disconnect()
-		self._watcherConnections[humanoid] = nil
+		self._connections._watcher[instance] = nil
 	end
 end
 
