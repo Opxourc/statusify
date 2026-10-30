@@ -38,50 +38,61 @@ export type Context = {
 }
 
 export type Statusify = {
-	GetActive: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string }) -> Execution?,
-	GetRegistered: (self: Statusify, effectName: string) -> Definition?,
-	GetActiveCount: (self: Statusify, humanoid: Humanoid) -> number,
-	Apply: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string }) -> (),
-	Unregister: (self: Statusify, args: { EffectName: string, Terminate: boolean }) -> (),
-	Register: (self: Statusify, args: { EffectName: string, Definition: Definition }) -> (),
-	Destroy: (self: Statusify) -> nil,
-	Remove: (
-		self: Statusify,
-		args: { Action: "effect" | "all" | "decrement", EffectName: string?, Humanoid: Humanoid }
-	) -> (),
+	IsExecuting: (self: Statusify, instance: Instance, name: string) -> boolean,
+	EffectCount: (self: Statusify, instance: Instance) -> number,
+	IsRegistered: (self: Statusify, name: string) -> boolean,
 
-	_CreateWatcher: (self: Statusify, humanoid: Humanoid) -> (),
-	_DestroyWatcher: (self: Statusify, humanoid: Humanoid) -> (),
-	_AddThread: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string, Thread: thread }) -> (),
-	_CancelThread: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string?, Action: "all" | "effect" }) -> (),
-	_CreateRuntime: (self: Statusify) -> (),
-	_DestroyRuntime: (self: Statusify) -> (),
-	_MutateStack: (self: Statusify, args: { Effect: Execution, Humanoid: Humanoid, ApplyValue: number }) -> (),
-	_RunCallback: (self: Statusify, args: { Effect: Execution, Message: EventMessage, Humanoid: Humanoid }) -> (),
-	_AddEffect: (self: Statusify, args: { Humanoid: Humanoid, Effect: Execution }) -> (),
-	_RemoveEffect: (self: Statusify, args: { Humanoid: Humanoid, EffectName: string?, Action: "all" | "effect" }) -> (),
-	_Replicate: (
-		self: Statusify,
-		args: { Definition: Definition, Message: EventMessage, Humanoid: Humanoid, EffectName: string }
-	) -> (),
-	_GetActiveEffects: (
-		self: Statusify,
-		args: { Humanoid: Humanoid, EffectName: string? }
-	) -> ({ [string]: Execution? }?, Execution?),
-	_GetActiveThreads: (
-		self: Statusify,
-		args: { Humanoid: Humanoid, EffectName: string?, Thread: thread? }
-	) -> ({ [string]: { [thread]: boolean? }? }?, { [thread]: boolean? }?, boolean?),
+	Destroy: (self: Statusify) -> nil,
+	Apply: (self: Statusify, instance: Instance, name: string) -> (),
+	Remove: (self: Statusify, instance: Instance, option: "effect" | "all" | "decrement", name: string?) -> (),
+
+	Unregister: (self: Statusify, name: string, terminate: boolean?) -> (),
+	Register: (self: Statusify, name: string, definition: Definition) -> (),
+}
+
+export type StatusifyInternal = Statusify & {
+	_Watcher: {
+		_Create: (self: Statusify, instance: Instance) -> (),
+		_Cancel: (self: Statusify, instance: Instance) -> (),
+	},
+
+	_Threads: {
+		_Create: (self: Statusify, instance: Instance, name: string, thread: thread) -> (),
+		_Cancel: (self: Statusify, instance: Instance, option: "all" | "effect", name: string?) -> (),
+		_Fetch: (
+			self: Statusify,
+			instance: Instance,
+			name: string?,
+			thread: thread?
+		) -> (EffectThreads, ActiveThreads, boolean?),
+	},
+
+	_Runtime: {
+		_Create: (self: Statusify) -> (),
+		_Cancel: (self: Statusify) -> (),
+	},
+
+	_Execution: {
+		_Create: (self: Statusify, execution: Execution) -> (),
+		_Cancel: (self: Statusify, instance: Instance, option: "all" | "effect", name: string?) -> (),
+		_Fetch: (self: Statusify, instance: Instance, name: string?) -> (ActiveExecutions, Execution?),
+	},
+
+	_Stack: (self: Statusify, execution: Execution, applyValue: number) -> (),
+	_Callback: (self: Statusify, execution: Execution, message: EventMessage) -> (),
+	_Replicate: (self: Statusify, execution: Execution, message: string) -> (),
 
 	_connections: {
-		_watcher: { [Humanoid]: RBXScriptConnection? },
+		_watcher: { [Instance]: RBXScriptConnection? },
 		_runtime: RBXScriptConnection?,
 	},
+
 	_active: {
 		_registry: { [string]: Definition? },
-		_executions: { [Humanoid]: { [string]: Execution? }? },
-		_threads: { [Humanoid]: { [string]: { [thread]: boolean? }? }? },
+		_executions: { [Instance]: ActiveExecutions },
+		_threads: { [Instance]: EffectThreads },
 	},
+
 	_config: {
 		_effectCap: number,
 		_replicator: RemoteEvent?,
@@ -90,5 +101,9 @@ export type Statusify = {
 
 export type EventMessage = "apply" | "tick" | "remove" | "update"
 export type StackBehavior = "refresh" | "stack" | "ignore" | "stack_refresh"
+
+type EffectThreads = { [string]: ActiveThreads }?
+type ActiveThreads = { [thread]: boolean? }?
+type ActiveExecutions = { [string]: Execution? }?
 
 return table.freeze({})
