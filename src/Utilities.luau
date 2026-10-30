@@ -5,39 +5,36 @@ local Utilities = {}
 
 --[[
 	Creates a context that callbacks can use.
-
-	@param humanoid The humanoid who will be the target of this context.
-	@param effect The effect instance that the context information will grab from.
-
-	@return Types.EffectContext of created context.
+	@param `execution` Execution of the ability.
+	@return `Types.Context`
 ]]
-function Utilities.createContext(humanoid: Humanoid, effect: Types.EffectInstance): Types.EffectContext
+function Utilities.context(execution: Types.Execution): Types.Context
 	return {
-		Target = humanoid,
-		Stacks = effect.Stacks,
-		EffectName = effect.Name,
-		StartTime = effect.StartTime,
-		ExpireTime = effect.ExpireTime,
+		Stacks = execution.Stacks,
+		Instance = execution.Instance,
+		StartTime = execution.StartTime,
+		EffectName = execution.EffectName,
+		ExpireTime = execution.ExpireTime,
 	}
 end
 
 --[[
 	Normalizes the effect names to lowercase so they're case-insensitive.
-
-	@param effectName The effect name string to normalize.
-	@return string of the normalized name.
+	@param `effectName` The effect name string to normalize.
+	@return `string`
 ]]
-function Utilities.normalizeEffectName(effectName: string): string
+function Utilities.normalize(effectName: string): string
 	return string.lower(effectName)
 end
 
 --[[
-	Returns a nil value for if the provided table has no entries.
+	Returns nil if the provided table has no entries.
 
-	@param t The table that will be checked.
-	@return table or nil depending on the conditions result.
+	@param `t` Table that will be checked.
+	@return `table`
+	@return `nil`
 ]]
-function Utilities.nilOnEmpty<T, E>(t: { [T]: E }): { [T]: E }?
+function Utilities.presence<T, E>(t: { [T]: E }): { [T]: E }?
 	if next(t) == nil then
 		return nil
 	end
