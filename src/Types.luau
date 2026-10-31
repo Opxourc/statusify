@@ -19,10 +19,10 @@ export type Definition = {
 }
 
 export type Execution = {
-	Name: string,
 	Stacks: number,
-	Actor: Humanoid,
 	StartTime: number,
+	EffectName: string,
+	Instance: Instance,
 	ExpireTime: number,
 	NextTickTime: number,
 	Definition: Definition,
@@ -31,56 +31,56 @@ export type Execution = {
 
 export type Context = {
 	Stacks: number,
-	Actor: Humanoid,
 	StartTime: number,
+	Instance: Instance,
 	EffectName: string,
 	ExpireTime: number,
 }
 
 export type Statusify = {
-	IsExecuting: (self: Statusify, instance: Instance, name: string) -> boolean,
-	EffectCount: (self: Statusify, instance: Instance) -> number,
-	IsRegistered: (self: Statusify, name: string) -> boolean,
+	IsExecuting: (self: StatusifyInternal, instance: Instance, name: string) -> boolean,
+	EffectCount: (self: StatusifyInternal, instance: Instance) -> number,
+	IsRegistered: (self: StatusifyInternal, name: string) -> boolean,
 
-	Destroy: (self: Statusify) -> nil,
-	Apply: (self: Statusify, instance: Instance, name: string) -> (),
-	Remove: (self: Statusify, instance: Instance, option: "effect" | "all" | "decrement", name: string?) -> (),
+	Destroy: (self: StatusifyInternal) -> nil,
+	Apply: (self: StatusifyInternal, instance: Instance, name: string) -> (),
+	Remove: (self: StatusifyInternal, instance: Instance, option: "effect" | "all" | "decrement", name: string?) -> (),
 
-	Unregister: (self: Statusify, name: string, terminate: boolean?) -> (),
-	Register: (self: Statusify, name: string, definition: Definition) -> (),
+	Unregister: (self: StatusifyInternal, name: string, terminate: boolean?) -> (),
+	Register: (self: StatusifyInternal, name: string, definition: Definition) -> (),
 }
 
 export type StatusifyInternal = Statusify & {
-	_Watcher: {
-		_Create: (self: Statusify, instance: Instance) -> (),
-		_Cancel: (self: Statusify, instance: Instance) -> (),
+	_Stack: (self: StatusifyInternal, execution: Execution, applyValue: number) -> (),
+	_Callback: (self: StatusifyInternal, execution: Execution, message: EventMessage) -> (),
+	_Replicate: (self: StatusifyInternal, execution: Execution, message: string) -> (),
+
+	_watcher: {
+		_Create: (self: StatusifyInternal, instance: Instance) -> (),
+		_Cancel: (self: StatusifyInternal, instance: Instance) -> (),
 	},
 
-	_Threads: {
-		_Create: (self: Statusify, instance: Instance, name: string, thread: thread) -> (),
-		_Cancel: (self: Statusify, instance: Instance, option: "all" | "effect", name: string?) -> (),
+	_threads: {
+		_Create: (self: StatusifyInternal, instance: Instance, name: string, thread: thread) -> (),
+		_Cancel: (self: StatusifyInternal, instance: Instance, option: "all" | "effect", name: string?) -> (),
 		_Fetch: (
-			self: Statusify,
+			self: StatusifyInternal,
 			instance: Instance,
 			name: string?,
 			thread: thread?
 		) -> (EffectThreads, ActiveThreads, boolean?),
 	},
 
-	_Runtime: {
-		_Create: (self: Statusify) -> (),
-		_Cancel: (self: Statusify) -> (),
+	_runtime: {
+		_Create: (self: StatusifyInternal) -> (),
+		_Cancel: (self: StatusifyInternal) -> (),
 	},
 
-	_Execution: {
-		_Create: (self: Statusify, execution: Execution) -> (),
-		_Cancel: (self: Statusify, instance: Instance, option: "all" | "effect", name: string?) -> (),
-		_Fetch: (self: Statusify, instance: Instance, name: string?) -> (ActiveExecutions, Execution?),
+	_execution: {
+		_Create: (self: StatusifyInternal, execution: Execution) -> (),
+		_Cancel: (self: StatusifyInternal, instance: Instance, option: "all" | "effect", name: string?) -> (),
+		_Fetch: (self: StatusifyInternal, instance: Instance, name: string?) -> (ActiveExecutions, Execution?),
 	},
-
-	_Stack: (self: Statusify, execution: Execution, applyValue: number) -> (),
-	_Callback: (self: Statusify, execution: Execution, message: EventMessage) -> (),
-	_Replicate: (self: Statusify, execution: Execution, message: string) -> (),
 
 	_connections: {
 		_watcher: { [Instance]: RBXScriptConnection? },
@@ -102,8 +102,8 @@ export type StatusifyInternal = Statusify & {
 export type EventMessage = "apply" | "tick" | "remove" | "update"
 export type StackBehavior = "refresh" | "stack" | "ignore" | "stack_refresh"
 
-type EffectThreads = { [string]: ActiveThreads }?
-type ActiveThreads = { [thread]: boolean? }?
-type ActiveExecutions = { [string]: Execution? }?
+export type EffectThreads = { [string]: ActiveThreads }?
+export type ActiveThreads = { [thread]: boolean? }?
+export type ActiveExecutions = { [string]: Execution? }?
 
 return table.freeze({})
