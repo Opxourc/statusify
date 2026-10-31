@@ -9,67 +9,62 @@ local Threads = {}
 --[[
 	Returns active thread(s) depending on provided arguments.
 
-	@param Humanoid The humanoid to get threads from.
-	@param EffectName The effect to grab threads from. This is optional.
-	@param Thread The specific thread to look for that's under an effect. This is optional.
+	@param `instance` Instance to search under
+	@param `name` Optional effect name to find threads under an effect.
+	@param `thread` Optional thread to check if it exists under a effect.
 
-	@return Tuple of ActiveThreads (for all under humanoid), Threads (for effect name), and boolean (for if the specific thread exists).
+	@return `Types.EffectThreads` Effects that have threads running.
+	@return `Types.ActiveThreads?` Threads under an effect.
+	@return `boolean?` Whether the provided thread exists.
 ]]
-function Threads.GetActiveThreads(
-	self: Types.Statusify,
-	args: {
-		Humanoid: Humanoid,
-		EffectName: string?,
-		Thread: thread?,
-	}
-): ({ [string]: { [thread]: boolean? }? }?, { [thread]: boolean? }?, boolean?)
-	local thread = args.Thread
-	local humanoid = args.Humanoid
-	local effectName = args.EffectName
-
-	local activeThreads = self._activeThreads[humanoid]
-	if not activeThreads then
+function Threads.Fetch(
+	self: Types.StatusifyInternal,
+	instance: Instance,
+	name: string?,
+	thread: thread?
+): (Types.EffectThreads, Types.ActiveThreads?, boolean?)
+	local effectThreads = self._active._threads[instance]
+	if not effectThreads then
 		return nil, nil, nil
 	end
 
-	local threads = nil
+	local activeThreads = nil
 	local found = nil
 
-	if effectName then
-		threads = activeThreads[effectName]
-
-		if thread and threads then
-			found = threads[thread]
+	if name then
+		activeThreads = effectThreads[name]
+		if thread and activeThreads then
+			found = activeThreads[thread]
 		end
 	end
 
-	return activeThreads, threads, found
+	return effectThreads, activeThreads, found
 end
 
 --[[
 	Adds a new thread so it can be stored and be referenced later.
 
-	@param Humanoid The humanoid to check from.
-	@param EffectName The effect name is hosting the thread.
-	@param Thread The thread that will be stored.
+	@param `instance` Instance to check from.
+	@param `name` Effect name hosting the thread.
+	@param `thread` Thread that will be stored.
 ]]
-function Threads.Create(self: Types.Statusify, instance: Instance, name: string, thread: thread)
-	local activeThreads = self._activeThreads[humanoid]
+function Threads.Create(self: Types.StatusifyInternal, instance: Instance, name: string, thread: thread)
+	local effectThreads = self._active._threads[instance]
+	if not effectThreads then
+		effectThreads = {}
+		self._active._threads[instance] = effectThreads
+	end
+	assert(effectThreads ~= nil, "")
+
+	local activeThreads = effectThreads[name]
 	if not activeThreads then
 		activeThreads = {}
-		self._activeThreads[humanoid] = activeThreads
+		effectThreads[name] = activeThreads
 	end
-	assert(activeThreads ~= nil)
+	assert(activeThreads ~= nil, "")
 
-	local threads = activeThreads[effectName]
-	if not threads then
-		threads = {}
-		activeThreads[effectName] = threads
-	end
-	assert(threads ~= nil)
-
-	threads[thread] = true
-	Logger.info(`Added a thread for ({effectName}) status effect by ({humanoid:GetFullName()}).`)
+	activeThreads[thread] = true
+	Logger.info(`Added a thread for "{name}" status effect by "{instance:GetFullName()}."`)
 end
 
 --[[
