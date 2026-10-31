@@ -53,18 +53,7 @@ end
 	@param EffectName The effect name is hosting the thread.
 	@param Thread The thread that will be stored.
 ]]
-function Threads.Add(
-	self: Types.Statusify,
-	args: {
-		Humanoid: Humanoid,
-		EffectName: string,
-		Thread: thread,
-	}
-)
-	local thread = args.Thread
-	local humanoid = args.Humanoid
-	local effectName = args.EffectName
-
+function Threads.Create(self: Types.Statusify, instance: Instance, name: string, thread: thread)
 	local activeThreads = self._activeThreads[humanoid]
 	if not activeThreads then
 		activeThreads = {}
@@ -86,30 +75,19 @@ end
 --[[
 	Cancels thread(s) that are running so they can stop execution. 
 
-	Actions:
+	#### Actions:
 
-	- "all": All running threads under the humanoid will be cancelled.
-	- "effect": All running threads under an active effect under a humanoid will be cancelled.
+	- `all` All running threads under the humanoid will be cancelled.
+	- `effect` All running threads under an active effect under the provided instance will be cancelled.
 
-	@param Action Determines how cancelling will work.
-	@param Humanoid The humanoid to cancel from.
-	@param EffectName The effect name that hosted the threads.
+	@param `instance` Instance to cancel from.
+	@param `option` Determines how cancellation works.
+	@param `name` The effect name that hosted the threads.
 ]]
-function Threads.Cancel(
-	self: Types.Statusify,
-	args: {
-		Humanoid: Humanoid,
-		EffectName: string?,
-		Action: "all" | "effect",
-	}
-)
-	local effectName = args.EffectName
-	local humanoid = args.Humanoid
-	local action = args.Action
-
-	local function cancelThreads(threadTable: { [thread]: boolean? }?)
-		if threadTable then
-			for thread in threadTable do
+function Threads.Cancel(self: Types.StatusifyInternal, instance: Instance, option: "all" | "effect", name: string?)
+	local function cancel(t: Types.ActiveThreads)
+		if t then
+			for thread in t do
 				if coroutine.status(thread) ~= "dead" then
 					task.cancel(thread)
 				end
@@ -117,44 +95,36 @@ function Threads.Cancel(
 		end
 	end
 
-	if action == "effect" then
-		if not effectName then
+	if option == "effect" then
+		if not name then
 			Logger.severe("Attempted to cancel a thread when an effect name wasn't provided.")
 			return
 		end
 
-		local activeThreads, threads = self:_GetActiveThreads({
-			Humanoid = humanoid,
-			EffectName = effectName,
-		})
-
-		if not activeThreads then
+		local effectThreads, activeThreads = self._threads._Fetch(self, instance)
+		if not effectThreads then
 			return
 		end
 
-		cancelThreads(threads)
-		activeThreads[effectName] = nil
-		self._activeThreads[humanoid] = Utilities.nilOnEmpty(activeThreads)
-
-		Logger.info(`Cancelled a thread under ({effectName}) status effect for ({humanoid:GetFullName()}).`)
-	elseif action == "all" then
-		local activeThreads = self:_GetActiveThreads({
-			Humanoid = humanoid,
-		})
-
-		if not activeThreads then
+		cancel(activeThreads)
+		effectThreads[name] = nil
+		self._active._threads[instance] = Utilities.presence(effectThreads)
+		Logger.info(`Cancelled a thread under "{name}" status effect for "{instance:GetFullName()}."`)
+	elseif option == "all" then
+		local effectThreads = self._threads._Fetch(self, instance)
+		if not effectThreads then
 			return
 		end
 
-		for name, threads in activeThreads do
-			cancelThreads(threads)
-			activeThreads[name] = nil
+		for n, t in effectThreads do
+			cancel(t)
+			effectThreads[n] = nil
 		end
 
-		self._activeThreads[humanoid] = nil
-		Logger.info(`Cancelled all threads for ({humanoid:GetFullName()}).`)
+		self._active._threads[instance] = nil
+		Logger.info(`Cancelled all threads for "{instance:GetFullName()}."`)
 	else
-		Logger.info(`Unknown action provided for cancelling threads. Got: ({action}).`)
+		Logger.info(`Unknown option provided for cancelling threads: "{option}."`)
 	end
 end
 
